@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHF Care Journey Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:   #0C2340;
+  --teal:   #00A3AD;
+  --orange: #E87722;
+  --green:  #1E8A4C;
+  --red:    #C0392B;
+  --purple: #4A1680;
+  --gray:   #4A5560;
+  --lgray:  #8A9BA8;
+  --ltblue: #EBF5F7;
+  --white:  #FFFFFF;
+  --ai-bg:  #0A1628;
+  --no-bg:  #1A0A08;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Nunito', sans-serif;
+  background: #0D1117;
+  color: #E8EFF4;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TITLE SCREEN ── */
+#title-screen {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 30% 20%, #00A3AD22 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 80%, #E8772233 0%, transparent 50%),
+              #0D1117;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 2rem 1.2rem; text-align: center;
+}
+#title-screen h1 {
+  font-size: clamp(1.6rem, 5vw, 2.8rem);
+  font-weight: 900; line-height: 1.15;
+  margin-bottom: 0.6rem;
+}
+#title-screen h1 span { color: var(--teal); }
+#title-screen .sub {
+  color: #8AA8B8; font-size: 0.95rem; max-width: 480px;
+  margin: 0 auto 2rem; line-height: 1.6;
+}
+.scenario-badge {
+  background: rgba(0,163,173,0.15);
+  border: 1px solid var(--teal);
+  border-radius: 10px; padding: 1rem 1.5rem;
+  margin-bottom: 2rem; max-width: 380px;
+  text-align: left;
+}
+.scenario-badge h3 { color: var(--teal); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.5rem; }
+.scenario-badge p { color: #C8DDE8; font-size: 0.88rem; line-height: 1.55; }
+
+/* ── ROUND CHOOSER ── */
+.round-chooser {
+  display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+  margin-bottom: 1.5rem;
+}
+.round-btn {
+  padding: 0.85rem 1.8rem; border-radius: 12px; border: 2px solid;
+  font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 900;
+  cursor: pointer; transition: all 0.25s; min-width: 160px;
+}
+.round-btn.no-ai {
+  background: var(--no-bg); border-color: var(--red); color: #FFB0A0;
+}
+.round-btn.no-ai:hover { background: #3A1510; transform: translateY(-2px); }
+.round-btn.with-ai {
+  background: var(--ai-bg); border-color: var(--teal); color: var(--teal);
+}
+.round-btn.with-ai:hover { background: #0A2040; transform: translateY(-2px); box-shadow: 0 0 20px rgba(0,163,173,0.3); }
+
+/* ── SIMULATOR ── */
+#simulator { display: none; min-height: 100vh; }
+
+/* ── TOP BAR ── */
+.top-bar {
+  position: sticky; top: 0; z-index: 50;
+  padding: 0.65rem 1rem;
+  display: flex; align-items: center; gap: 0.75rem;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(12px);
+}
+.top-bar.no-ai-bar  { background: rgba(26,10,8,0.95); border-bottom-color: rgba(192,57,43,0.3); }
+.top-bar.with-ai-bar { background: rgba(10,22,40,0.95); border-bottom-color: rgba(0,163,173,0.3); }
+.mode-pill {
+  font-size: 0.7rem; font-weight: 900; padding: 0.25rem 0.7rem;
+  border-radius: 20px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+}
+.mode-pill.no  { background: var(--red); color: white; }
+.mode-pill.yes { background: var(--teal); color: white; }
+.top-bar-title { font-size: 0.82rem; font-weight: 700; color: #C8D8E0; flex: 1; }
+.switch-btn {
+  font-size: 0.72rem; font-weight: 800; padding: 0.3rem 0.75rem;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+  background: transparent; color: #A0B8C8; cursor: pointer;
+  font-family: 'Nunito', sans-serif; white-space: nowrap;
+}
+.switch-btn:hover { background: rgba(255,255,255,0.08); }
+
+/* ── PROGRESS BAR ── */
+.progress-bar {
+  height: 3px;
+  background: rgba(255,255,255,0.08);
+}
+.progress-fill {
+  height: 100%; transition: width 0.4s ease;
+}
+.no-ai .progress-fill  { background: var(--red); }
+.with-ai .progress-fill { background: var(--teal); }
+
+/* ── STEP NAV DOTS ── */
+.step-dots {
+  display: flex; gap: 0.35rem; align-items: center;
+  padding: 0.5rem 1rem; overflow-x: auto; scrollbar-width: none;
+  background: rgba(0,0,0,0.2);
+}
+.step-dots::-webkit-scrollbar { display: none; }
+.step-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: rgba(255,255,255,0.15); cursor: pointer; transition: all 0.2s;
+}
+.step-dot.active { width: 24px; border-radius: 4px; }
+.no-ai-mode .step-dot.done   { background: rgba(192,57,43,0.6); }
+.no-ai-mode .step-dot.active { background: var(--red); }
+.with-ai-mode .step-dot.done   { background: rgba(0,163,173,0.6); }
+.with-ai-mode .step-dot.active { background: var(--teal); }
+
+/* ── MAIN CONTENT ── */
+.sim-content { padding: 1rem 1rem 6rem; max-width: 600px; margin: 0 auto; }
+
+/* ── STEP CARD ── */
+.step-card {
+  border-radius: 16px; overflow: hidden;
+  margin-bottom: 1rem;
+  animation: stepIn 0.4s ease both;
+}
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.step-header {
+  padding: 0.9rem 1rem 0.7rem;
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.role-avatar {
+  width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem;
+}
+.step-header-text h3 { font-size: 0.95rem; font-weight: 900; }
+.step-header-text .role-label { font-size: 0.72rem; font-weight: 700; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em; }
+.step-body { padding: 0 1rem 1rem; }
+
+/* ── MOOD METER ── */
+.mood-row {
+  display: flex; gap: 0.5rem; align-items: center;
+  margin-bottom: 0.75rem; flex-wrap: wrap;
+}
+.mood-face {
+  font-size: 1.6rem; transition: all 0.4s;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+.mood-bar-wrap { flex: 1; min-width: 80px; }
+.mood-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.25rem; }
+.mood-bar {
+  height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1);
+  overflow: hidden;
+}
+.mood-fill { height: 100%; border-radius: 4px; transition: width 0.8s cubic-bezier(0.34,1.56,0.64,1); }
+
+/* ── TASK BOX ── */
+.task-box {
+  border-radius: 10px; padding: 0.85rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.task-box h4 { font-size: 0.78rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+.task-item {
+  display: flex; gap: 0.5rem; align-items: flex-start;
+  padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 0.83rem; line-height: 1.45;
+}
+.task-item:last-child { border-bottom: none; }
+.task-icon { flex-shrink: 0; font-size: 0.9rem; margin-top: 0.05rem; }
+
+/* ── SPEECH BUBBLE ── */
+.speech {
+  border-radius: 12px 12px 12px 4px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.85rem; line-height: 1.55;
+  font-style: italic; margin-bottom: 0.75rem;
+  position: relative;
+}
+.speech::before {
+  content: '"';
+  font-size: 2rem; line-height: 0.5; vertical-align: -0.4em;
+  margin-right: 0.2rem; font-style: normal;
+}
+
+/* ── TIME / STRESS BADGES ── */
+.badge-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.badge {
+  font-size: 0.7rem; font-weight: 800; padding: 0.25rem 0.65rem;
+  border-radius: 20px; display: flex; align-items: center; gap: 0.3rem;
+}
+
+/* ── AI PANEL ── */
+.ai-panel {
+  border-radius: 10px; padding: 0.85rem;
+  background: rgba(0,163,173,0.08);
+  border: 1px solid rgba(0,163,173,0.25);
+  margin-bottom: 0.75rem;
+}
+.ai-panel h4 {
+  font-size: 0.72rem; font-weight: 900; color: var(--teal);
+  text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem;
+  display: flex; align-items: center; gap: 0.3rem;
+}
+.ai-panel p, .ai-panel li { font-size: 0.82rem; color: #C8DDE8; line-height: 1.5; }
+.ai-panel ul { padding-left: 1rem; }
+.ai-panel li { margin-bottom: 0.25rem; }
+
+/* ── PATIENT STATUS ── */
+.patient-status {
+  border-radius: 12px; padding: 0.85rem;
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.patient-face { font-size: 2.2rem; transition: all 0.5s; }
+.patient-info h4 { font-size: 0.88rem; font-weight: 900; }
+.patient-info p { font-size: 0.78rem; line-height: 1.4; }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  padding: 0.75rem 1rem; display: flex; gap: 0.75rem;
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  max-width: 600px; margin: 0 auto;
+}
+.bottom-nav.no-ai-nav   { background: rgba(26,10,8,0.96); }
+.bottom-nav.with-ai-nav { background: rgba(10,22,40,0.96); }
+.nav-prev, .nav-next {
+  flex: 1; padding: 0.8rem; border-radius: 12px;
+  font-family: 'Nunito', sans-serif; font-size: 0.9rem; font-weight: 900;
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+.nav-prev { background: rgba(255,255,255,0.07); color: #A0B8C8; }
+.nav-prev:hover { background: rgba(255,255,255,0.12); }
+.no-ai-nav .nav-next  { background: var(--red); color: white; }
+.with-ai-nav .nav-next { background: var(--teal); color: white; }
+.nav-next:hover { filter: brightness(1.1); transform: scale(1.02); }
+.nav-next:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+/* ── ROUND COMPLETE ── */
+.round-complete {
+  text-align: center; padding: 2rem 1rem;
+  animation: stepIn 0.5s ease both;
+}
+.round-complete .big-face { font-size: 4rem; margin-bottom: 1rem; display: block; }
+.round-complete h2 { font-size: 1.5rem; font-weight: 900; margin-bottom: 0.5rem; }
+.round-complete p { color: #A0B8C8; font-size: 0.9rem; max-width: 360px; margin: 0 auto 1.5rem; line-height: 1.6; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.5rem; }
+.compare-col { border-radius: 12px; padding: 0.9rem; text-align: center; }
+.compare-col h4 { font-size: 0.78rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+.compare-col .big-num { font-size: 1.8rem; font-weight: 900; display: block; }
+.compare-col p { font-size: 0.75rem; line-height: 1.4; }
+.play-other-btn {
+  display: block; width: 100%; padding: 1rem; border-radius: 14px;
+  font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 900;
+  cursor: pointer; border: none; margin-bottom: 0.75rem;
+  transition: all 0.25s;
+}
+.play-other-btn:hover { filter: brightness(1.12); transform: translateY(-2px); }
+.restart-btn {
+  background: transparent; border: 1px solid rgba(255,255,255,0.2);
+  color: #A0B8C8; padding: 0.7rem; border-radius: 12px;
+  font-family: 'Nunito', sans-serif; font-weight: 700; cursor: pointer; width: 100%;
+  font-size: 0.88rem;
+}
+
+/* ── BOTH COMPLETE ── */
+.both-complete {
+  text-align: center; padding: 2rem 1rem 6rem;
+  animation: stepIn 0.5s ease both;
+}
+.both-complete .trophy { font-size: 3.5rem; margin-bottom: 0.75rem; display: block; }
+.both-complete h2 { font-size: 1.5rem; font-weight: 900; color: var(--teal); margin-bottom: 0.5rem; }
+.both-complete .tagline { color: #A0B8C8; font-size: 0.88rem; margin-bottom: 1.5rem; line-height: 1.6; }
+.diff-row { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.82rem; }
+.diff-row:last-child { border-bottom: none; }
+.diff-label { color: #A0B8C8; }
+.diff-val { font-weight: 900; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ TITLE SCREEN ═══════════════════════════ -->
+<div id="title-screen">
+
+  <!-- Patient SVG -->
+  <svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" style="width:160px;margin-bottom:1.2rem">
+    <circle cx="100" cy="80" r="72" fill="#00A3AD" opacity="0.1"/>
+    <!-- Bed -->
+    <rect x="25" y="110" width="150" height="14" rx="5" fill="#1C3A5A"/>
+    <rect x="30" y="95" width="140" height="20" rx="6" fill="#162D47"/>
+    <!-- Pillow -->
+    <ellipse cx="90" cy="98" rx="30" ry="10" fill="#1E4060" opacity="0.8"/>
+    <!-- Patient -->
+    <rect x="60" y="85" width="65" height="25" rx="8" fill="#FDEBD0"/>
+    <!-- Hospital gown dots -->
+    <circle cx="75" cy="92" r="2" fill="#00A3AD" opacity="0.5"/>
+    <circle cx="85" cy="97" r="2" fill="#00A3AD" opacity="0.5"/>
+    <circle cx="95" cy="92" r="2" fill="#00A3AD" opacity="0.5"/>
+    <!-- Head -->
+    <circle cx="90" cy="75" r="16" fill="#FDEBD0"/>
+    <!-- Hair -->
+    <ellipse cx="90" cy="62" rx="16" ry="8" fill="#8B4513" opacity="0.9"/>
+    <!-- Eyes - neutral start -->
+    <circle cx="84" cy="73" r="2.2" fill="#2C1810"/>
+    <circle cx="96" cy="73" r="2.2" fill="#2C1810"/>
+    <!-- Mouth neutral -->
+    <path d="M86 80 Q90 82 94 80" stroke="#C0786A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- IV stand -->
+    <line x1="152" y1="50" x2="152" y2="120" stroke="#4A6080" stroke-width="2.5"/>
+    <line x1="144" y1="50" x2="160" y2="50" stroke="#4A6080" stroke-width="2.5"/>
+    <rect x="145" y="52" width="10" height="18" rx="5" fill="#162D47" stroke="#4A6080" stroke-width="1.5"/>
+    <line x1="150" y1="70" x2="140" y2="90" stroke="#4A6080" stroke-width="1.5" stroke-dasharray="3,3"/>
+    <!-- Monitor -->
+    <rect x="30" y="55" width="45" height="30" rx="5" fill="#0A1628" stroke="#00A3AD" stroke-width="1.5"/>
+    <polyline points="34,70 40,70 44,60 48,80 52,65 56,70 62,70 66,70 70,70" stroke="#00A3AD" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="33" y="58" font-size="4.5" fill="#00A3AD" font-family="monospace">HR 94 O₂ 91%</text>
+  </svg>
+
+  <h1>CHF Care Journey<br><span>Simulator</span></h1>
+  <p class="sub">Follow James R., 68M, through a CHF admission — from triage to post-discharge follow-up — and experience the difference AI makes for every person in the care team.</p>
+
+  <div class="scenario-badge">
+    <h3>🏥 Patient Scenario</h3>
+    <p><strong style="color:#D6EEF2">James R., 68M</strong> — Acute decompensated heart failure (HFrEF, EF 30%). Presents via ED with 4-day dyspnea and 8 lb weight gain. No established outpatient care at this facility. Lives alone. Transportation barrier. Low health literacy.</p>
+  </div>
+
+  <p style="font-size:0.82rem;color:#8AA8B8;margin-bottom:1rem">Choose your experience:</p>
+  <div class="round-chooser">
+    <button class="round-btn no-ai" onclick="startRound('no-ai')">
+      😰 Round 1<br><span style="font-size:0.78rem;font-weight:600;opacity:0.8">Without Gen AI</span>
+    </button>
+    <button class="round-btn with-ai" onclick="startRound('with-ai')">
+      🤖 Round 2<br><span style="font-size:0.78rem;font-weight:600;opacity:0.8">With Epic Gen AI</span>
+    </button>
+  </div>
+  <p style="font-size:0.75rem;color:#506070;margin-top:0.5rem">You can play both rounds and compare results</p>
+</div>
+
+<!-- ═══════════════════════════ SIMULATOR ═══════════════════════════ -->
+<div id="simulator">
+  <div class="top-bar" id="top-bar">
+    <span class="mode-pill" id="mode-pill">NO AI</span>
+    <span class="top-bar-title" id="top-bar-title">CHF Admission</span>
+    <button class="switch-btn" onclick="backToMenu()">← Menu</button>
+  </div>
+  <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="step-dots" id="step-dots"></div>
+  <div class="sim-content" id="sim-content"></div>
+  <div class="bottom-nav" id="bottom-nav">
+    <button class="nav-prev" id="nav-prev" onclick="prevStep()">← Back</button>
+    <button class="nav-next" id="nav-next" onclick="nextStep()">Next →</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════════
+const ROLES = {
+  nurse:      { label: 'Admitting Nurse', icon: '👩‍⚕️', color: '#1E6B8A' },
+  hospitalist:{ label: 'Hospitalist',     icon: '👨‍⚕️', color: '#1A4D6E' },
+  toc:        { label: 'TCM Care Manager',icon: '📋',   color: '#1E5C3A' },
+  outpatient: { label: 'Outpatient PCP',  icon: '🏠',   color: '#5C3A1E' },
+  patient:    { label: 'Patient',          icon: '🛏️',   color: '#2A1A4E' },
+};
+
+// Mood: 1=😄 2=🙂 3=😐 4=😟 5=😰 6=😤
+const MOOD_FACES = ['','😄','🙂','😐','😟','😰','🤯'];
+const MOOD_LABELS_BAD  = ['','Great','OK','Stressed','Frustrated','Overwhelmed','Breaking Point'];
+const MOOD_LABELS_GOOD = ['','Thriving','Confident','Engaged','Focused','Supported','Energized'];
+
+// ── NO AI STEPS ────────────────────────────────────────────
+const NO_AI_STEPS = [
+  // 0: Introduction
+  {
+    type: 'intro',
+    title: 'Round 1: Without Gen AI',
+    subtitle: 'Follow the care team through James\'s CHF admission — the hard way.',
+    body: 'No AI assistance. Every task is manual. Every form is free-text. Every hand-off is a fax.',
+    patientMood: 3, patientStatus: 'Nervous. Just arrived in the ED. Nobody has explained anything yet.',
+  },
+  // 1: Nurse admission
+  {
+    role: 'nurse', mood: 2, patientMood: 3,
+    title: 'ED Triage & Admission',
+    speech: 'OK so he\'s a new patient, no records here. I\'ll have to call his last hospital and wait on hold for 30 minutes for a fax.',
+    tasks: [
+      { icon: '😤', text: 'Manual intake form — 4 pages of paper', bad: true },
+      { icon: '📠', text: 'Fax request to prior hospital for records', bad: true },
+      { icon: '⏳', text: 'Wait 45 min for records to arrive', bad: true },
+      { icon: '🔍', text: 'Manually search 6 tabs to piece together prior meds', bad: true },
+    ],
+    time: '65 min', stress: 'High',
+    patientStatus: 'Waiting in ED bay. Nobody has told him what\'s happening. Anxious.',
+  },
+  // 2: Hospitalist review
+  {
+    role: 'hospitalist', mood: 3, patientMood: 4,
+    title: 'Physician Chart Review',
+    speech: 'I have 14 patients today. I need to read all of James\'s notes from scratch — H&P, nursing, consults. This will take a while.',
+    tasks: [
+      { icon: '📖', text: 'Read H&P, nursing notes, consult notes individually', bad: true },
+      { icon: '🤔', text: 'Manually cross-reference med list across 3 sources', bad: true },
+      { icon: '✍️', text: 'Free-text hospital course from memory', bad: true },
+      { icon: '⚠️', text: 'Risk: misses transportation barrier buried in nursing note', bad: true },
+    ],
+    time: '40 min', stress: 'High',
+    patientStatus: 'Still waiting. Nobody has come in to explain the plan. Asking the nurse repeatedly.',
+  },
+  // 3: Hospitalist discharge
+  {
+    role: 'hospitalist', mood: 4, patientMood: 4,
+    title: 'Discharge Documentation',
+    speech: 'Writing the hospital course takes forever. I\'ll do my best but it\'ll be a long summary the PCP probably won\'t read.',
+    tasks: [
+      { icon: '📄', text: 'Free-text hospital course from scratch — 45 min', bad: true },
+      { icon: '🖨️', text: 'Print generic heart failure instruction sheet', bad: true },
+      { icon: '❌', text: 'SDOH barrier never surfaced — no transport plan made', bad: true },
+      { icon: '📠', text: 'Summary faxed to unknown PCP — may never arrive', bad: true },
+    ],
+    time: '55 min', stress: 'Very High',
+    patientStatus: 'Given a stack of papers. Doesn\'t understand most of them. Feels scared and alone.',
+  },
+  // 4: TCM
+  {
+    role: 'toc', mood: 4, patientMood: 5,
+    title: 'TCM Morning Prioritization',
+    speech: 'I have 28 patients to follow up on today. I\'m going through the list manually — no idea who\'s highest risk without re-reading every chart.',
+    tasks: [
+      { icon: '🗂️', text: 'Manually sort through 28-patient discharge list', bad: true },
+      { icon: '📞', text: 'Attempt to call James — busy signal, try again later', bad: true },
+      { icon: '🔍', text: 'Re-read full chart to find PCP info — none found', bad: true },
+      { icon: '😤', text: 'James deprioritized — higher-volume patients called first', bad: true },
+    ],
+    time: '50 min', stress: 'Very High',
+    patientStatus: 'Home alone. Confused about medications. Weight is creeping up. Nobody has called.',
+  },
+  // 5: Outpatient PCP
+  {
+    role: 'outpatient', mood: 5, patientMood: 5,
+    title: 'PCP Receives Patient',
+    speech: 'I got a 15-page fax at some point. I have no idea who this patient is. I\'m seeing him cold — no context, no action plan.',
+    tasks: [
+      { icon: '📠', text: '15-page fax received — no structured summary', bad: true },
+      { icon: '⏳', text: 'Spend 20 min trying to understand the hospitalization', bad: true },
+      { icon: '❌', text: 'Didn\'t know about transport barrier — schedules in-person visit', bad: true },
+      { icon: '⚠️', text: 'Patient misses appointment. Readmitted 9 days later.', bad: true },
+    ],
+    time: '25 min wasted', stress: 'Extreme',
+    patientStatus: 'Missed his follow-up because he couldn\'t get a ride. Readmitted. 😢',
+  },
+  // 6: Round 1 Complete
+  { type: 'round-complete', round: 'no-ai' }
+];
+
+// ── WITH AI STEPS ───────────────────────────────────────────
+const AI_STEPS = [
+  // 0: Introduction
+  {
+    type: 'intro',
+    title: 'Round 2: With Epic Gen AI',
+    subtitle: 'Same patient. Same team. Completely different experience.',
+    body: 'Epic Gen AI surfaces what matters, when it matters — for every member of the care team.',
+    patientMood: 3, patientStatus: 'Just arrived in the ED. A little nervous, but the team is already on it.',
+  },
+  // 1: Nurse admission
+  {
+    role: 'nurse', mood: 2, patientMood: 3,
+    title: 'ED Triage & Admission',
+    speech: 'The system already pulled his prior records through the network. SDOH flags are right there — and I can see he has a transportation barrier. Let\'s set up a plan now.',
+    aiFeatures: ['Synopsis Insights — prior hospitalization summary loaded automatically', 'Extract SDOH from Notes — transportation barrier surfaced immediately', 'AI Text Assistant — intake documentation drafted in 8 minutes'],
+    tasks: [
+      { icon: '⚡', text: 'Prior record summary loaded automatically', bad: false },
+      { icon: '🏠', text: 'SDOH flags visible: transport barrier, lives alone', bad: false },
+      { icon: '📝', text: 'AI drafts intake documentation — 8 min vs 65 min', bad: false },
+      { icon: '✅', text: 'Transport barrier flagged for care team immediately', bad: false },
+    ],
+    time: '12 min', stress: 'Low',
+    patientStatus: 'Nurse already explained the plan. Patient feels heard and informed.',
+  },
+  // 2: Hospitalist review
+  {
+    role: 'hospitalist', mood: 2, patientMood: 2,
+    title: 'Physician Chart Review',
+    speech: 'Inpatient Insights gave me a structured briefing in 90 seconds. I know exactly what\'s unresolved and what the risks are. I can focus on the plan.',
+    aiFeatures: ['Inpatient Insights — structured briefing of complexity & care gaps', 'Synopsis Insights — full longitudinal history in one view', 'CDI Nudges — medication change documentation auto-suggested'],
+    tasks: [
+      { icon: '🤖', text: 'Inpatient Insights briefing: full picture in 90 seconds', bad: false },
+      { icon: '✅', text: 'Unresolved concerns surfaced automatically', bad: false },
+      { icon: '📋', text: 'Medication changes flagged with documentation prompts', bad: false },
+      { icon: '💡', text: 'SDOH flags already visible — care plan includes transport', bad: false },
+    ],
+    time: '8 min', stress: 'Low',
+    patientStatus: 'Doctor came in and explained everything clearly. Patient feels reassured.',
+  },
+  // 3: Discharge
+  {
+    role: 'hospitalist', mood: 1, patientMood: 2,
+    title: 'Discharge Documentation',
+    speech: 'Draft Hospital Course generated the narrative in 2 minutes. Patient instructions are personalized and plain-language. The PCP summary is ready to go.',
+    aiFeatures: ['Draft Hospital Course — AI-drafted narrative from actual record', 'Draft Patient Instructions — personalized, plain-language, literacy-aware', 'Reminder Generation — follow-up reminders queued automatically'],
+    tasks: [
+      { icon: '⚡', text: 'Hospital Course AI-drafted in 2 min — physician reviews', bad: false },
+      { icon: '📋', text: 'Personalized patient instructions — plain language, CHF-specific', bad: false },
+      { icon: '🏠', text: 'Transport barrier in summary — telehealth follow-up booked', bad: false },
+      { icon: '📤', text: 'Structured PCP brief ready — not a 15-page fax', bad: false },
+    ],
+    time: '10 min', stress: 'Very Low',
+    patientStatus: 'Received personalized instructions he actually understands. Knows exactly what to do.',
+  },
+  // 4: TCM
+  {
+    role: 'toc', mood: 1, patientMood: 2,
+    title: 'TCM Morning Prioritization',
+    speech: 'Dashboard Insights told me James is the second-highest priority today — no PCP, transport barrier, complex meds. I\'m calling him in the first 10 minutes.',
+    aiFeatures: ['TOC Management Insights — James surfaced as high priority', 'Dashboard Insights — morning briefing generated automatically', 'Context-Driven In Basket — full chart context pre-loaded for any call'],
+    tasks: [
+      { icon: '🎯', text: 'TOC Insights: James flagged as high-priority automatically', bad: false },
+      { icon: '📞', text: 'Called James in first 10 min — telehealth visit booked', bad: false },
+      { icon: '💬', text: 'In Basket pre-loaded context — no chart re-read needed', bad: false },
+      { icon: '✅', text: 'SNF referral sent with Referral Consult Insights summary', bad: false },
+    ],
+    time: '15 min', stress: 'Very Low',
+    patientStatus: 'Got a call from the care manager! Telehealth appointment scheduled. Feels supported.',
+  },
+  // 5: Outpatient PCP
+  {
+    role: 'outpatient', mood: 1, patientMood: 1,
+    title: 'PCP Receives Patient',
+    speech: 'I got a structured 1-page brief with 6 action items. I knew exactly what to do before James even logged into his telehealth call.',
+    aiFeatures: ['Structured PCP Transition Summary — 6 clear action items', 'SDOH flags pre-communicated — telehealth already scheduled', 'Medication change summary — sacubitril/valsartan plan clear'],
+    tasks: [
+      { icon: '📄', text: '1-page structured brief — not a 15-page fax', bad: false },
+      { icon: '✅', text: '6 clear action items ready before the appointment', bad: false },
+      { icon: '💻', text: 'Telehealth visit — transport barrier already solved', bad: false },
+      { icon: '🎉', text: 'Follow-up kept. Meds adjusted. James stays home. ✨', bad: false },
+    ],
+    time: '8 min prep', stress: 'None',
+    patientStatus: 'Completed telehealth visit from home. Meds are right. Feels cared for and confident. 😊',
+  },
+  // 6: Round 2 Complete
+  { type: 'round-complete', round: 'with-ai' }
+];
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+let currentMode = 'no-ai';
+let currentStep = 0;
+let completedRounds = new Set();
+let roundStats = {};
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+function steps() { return currentMode === 'no-ai' ? NO_AI_STEPS : AI_STEPS; }
+
+function moodColor(m, mode) {
+  if (mode === 'with-ai') return ['','#1E8A4C','#2A9D5C','#2A9D5C','#1E8A4C','#00A3AD','#00A3AD'][m];
+  return ['','#E87722','#D4621A','#C0392B','#A93226','#8B1A10','#6B0F09'][m];
+}
+
+function patientMoodColor(m) {
+  if (m <= 2) return '#1E8A4C';
+  if (m <= 3) return '#E87722';
+  return '#C0392B';
+}
+
+function stressColor(s) {
+  const map = { 'Low':'#1E8A4C','Very Low':'#1E8A4C','None':'#1E8A4C','Medium':'#E87722','High':'#C0392B','Very High':'#A93226','Extreme':'#8B1A10' };
+  return map[s] || '#E87722';
+}
+
+function moodPct(m, mode) {
+  if (mode === 'with-ai') return [0,95,85,75,70,80,90][m];
+  return [0,95,75,55,35,20,8][m];
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════════
+function render() {
+  const allSteps = steps();
+  const step = allSteps[currentStep];
+  const isAI = currentMode === 'with-ai';
+  const total = allSteps.length;
+
+  // Top bar
+  document.getElementById('top-bar').className = `top-bar ${isAI ? 'with-ai-bar' : 'no-ai-bar'}`;
+  document.getElementById('mode-pill').textContent = isAI ? 'Gen AI ✨' : 'No AI 😰';
+  document.getElementById('mode-pill').className = `mode-pill ${isAI ? 'yes' : 'no'}`;
+  const stepLabel = step.role ? ROLES[step.role].label : (step.type === 'round-complete' ? 'Summary' : 'Intro');
+  document.getElementById('top-bar-title').textContent = step.title || stepLabel;
+
+  // Progress
+  const pct = Math.round((currentStep / (total - 1)) * 100);
+  document.getElementById('progress-bar').className = `progress-bar ${isAI ? 'with-ai' : 'no-ai'}`;
+  document.getElementById('progress-fill').style.width = pct + '%';
+
+  // Dots
+  const dotsEl = document.getElementById('step-dots');
+  dotsEl.className = `step-dots ${isAI ? 'with-ai-mode' : 'no-ai-mode'}`;
+  dotsEl.innerHTML = allSteps.map((_, i) => {
+    let cls = 'step-dot';
+    if (i < currentStep) cls += ' done';
+    if (i === currentStep) cls += ' active';
+    return `<div class="${cls}" onclick="jumpTo(${i})"></div>`;
+  }).join('');
+
+  // Bottom nav
+  const bnav = document.getElementById('bottom-nav');
+  bnav.className = `bottom-nav ${isAI ? 'with-ai-nav' : 'no-ai-nav'}`;
+  document.getElementById('nav-prev').style.display = currentStep === 0 ? 'none' : 'block';
+  const nextBtn = document.getElementById('nav-next');
+  if (step.type === 'round-complete') {
+    nextBtn.style.display = 'none';
+  } else {
+    nextBtn.style.display = 'block';
+    nextBtn.textContent = currentStep === total - 2 ? 'See Results →' : 'Next →';
+  }
+
+  // Content
+  renderContent(step, isAI);
+}
+
+function renderContent(step, isAI) {
+  const content = document.getElementById('sim-content');
+
+  if (step.type === 'intro') {
+    content.innerHTML = `
+      <div class="step-card" style="background:${isAI ? 'rgba(0,163,173,0.08)' : 'rgba(192,57,43,0.08)'};border:1px solid ${isAI ? 'rgba(0,163,173,0.3)' : 'rgba(192,57,43,0.3)'}">
+        <div class="step-header" style="background:${isAI ? 'rgba(0,163,173,0.12)' : 'rgba(192,57,43,0.12)'}">
+          <div class="role-avatar" style="background:${isAI ? 'rgba(0,163,173,0.2)' : 'rgba(192,57,43,0.2)'};font-size:2rem">
+            ${isAI ? '🤖' : '😰'}
+          </div>
+          <div class="step-header-text">
+            <h3 style="color:${isAI ? '#00A3AD' : '#FF8070'}">${step.title}</h3>
+            <div class="role-label" style="color:${isAI ? '#00A3AD' : '#FF8070'}">${step.subtitle}</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <p style="font-size:0.9rem;line-height:1.6;color:#C8D8E0;margin-bottom:1rem">${step.body}</p>
+          ${renderPatientCard(step.patientMood, step.patientStatus, isAI)}
+          <div style="text-align:center;padding:0.5rem;color:#607080;font-size:0.78rem">
+            ${isAI ? '✨ Gen AI features activate at each step →' : '📋 Manual workflows, paper forms, fax machines →'}
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (step.type === 'round-complete') {
+    const isNoAI = step.round === 'no-ai';
+    completedRounds.add(step.round);
+    roundStats[step.round] = { completed: true };
+    const bothDone = completedRounds.has('no-ai') && completedRounds.has('with-ai');
+
+    if (bothDone) {
+      content.innerHTML = renderBothComplete();
+      return;
+    }
+
+    content.innerHTML = `
+      <div class="round-complete">
+        <span class="big-face">${isNoAI ? '😩' : '🎉'}</span>
+        <h2 style="color:${isNoAI ? '#FF8070' : '#00A3AD'}">${isNoAI ? 'Round 1 Complete' : 'Round 2 Complete'}</h2>
+        <p>${isNoAI
+          ? 'James was readmitted 9 days later. The team did their best, but without AI, critical gaps went undetected and the hand-off broke down.'
+          : 'James kept his telehealth appointment, his meds were adjusted, and he stayed home. Every member of the care team finished their work in a fraction of the time.'}</p>
+        <div class="compare-grid">
+          <div class="compare-col" style="background:rgba(192,57,43,0.12);border:1px solid rgba(192,57,43,0.3)">
+            <h4 style="color:#FF8070">Without AI</h4>
+            <span class="big-num" style="color:#FF8070">3.5 hrs</span>
+            <p style="color:#A0B8C8">Total team time on James's care</p>
+            <span style="font-size:1.4rem;display:block;margin-top:0.5rem">😩 Readmitted</span>
+          </div>
+          <div class="compare-col" style="background:rgba(0,163,173,0.1);border:1px solid rgba(0,163,173,0.3)">
+            <h4 style="color:#00A3AD">With Gen AI</h4>
+            <span class="big-num" style="color:#00A3AD">53 min</span>
+            <p style="color:#A0B8C8">Total team time on James's care</p>
+            <span style="font-size:1.4rem;display:block;margin-top:0.5rem">😊 Stayed Home</span>
+          </div>
+        </div>
+        ${isNoAI ? `
+          <button class="play-other-btn" style="background:var(--teal);color:white" onclick="startRound('with-ai')">
+            🤖 Now Try Round 2 — With Gen AI →
+          </button>` : `
+          <button class="play-other-btn" style="background:rgba(192,57,43,0.8);color:white" onclick="startRound('no-ai')">
+            😰 Try Round 1 — Without AI →
+          </button>`}
+        <button class="restart-btn" onclick="backToMenu()">← Back to Menu</button>
+      </div>`;
+    return;
+  }
+
+  // Normal step
+  const role = ROLES[step.role];
+  const staffMoodFace = isAI
+    ? ['','😄','😊','🙂','😌','😎','🤩'][step.mood]
+    : ['','😄','🙂','😟','😤','😰','🤯'][step.mood];
+  const staffMoodLabel = isAI ? MOOD_LABELS_GOOD[step.mood] : MOOD_LABELS_BAD[step.mood];
+  const staffPct = moodPct(step.mood, currentMode);
+  const staffColor = moodColor(step.mood, currentMode);
+
+  content.innerHTML = `
+    <div class="step-card" style="background:#121C2A;border:1px solid rgba(255,255,255,0.08)">
+      <div class="step-header" style="background:${role.color}22;border-bottom:1px solid ${role.color}33">
+        <div class="role-avatar" style="background:${role.color}33;font-size:1.5rem">${role.icon}</div>
+        <div class="step-header-text">
+          <h3 style="color:#D6EEF2">${step.title}</h3>
+          <div class="role-label" style="color:${staffColor}">${role.label}</div>
+        </div>
+      </div>
+      <div class="step-body" style="padding-top:0.9rem">
+
+        <!-- Staff mood -->
+        <div class="mood-row">
+          <span class="mood-face">${staffMoodFace}</span>
+          <div class="mood-bar-wrap">
+            <div class="mood-label" style="color:${staffColor}">${staffMoodLabel}</div>
+            <div class="mood-bar"><div class="mood-fill" style="width:${staffPct}%;background:${staffColor}"></div></div>
+          </div>
+        </div>
+
+        <!-- Speech -->
+        <div class="speech" style="background:${role.color}22;border-left:3px solid ${role.color};color:#C8DDE8">
+          ${step.speech}
+        </div>
+
+        <!-- Badges -->
+        <div class="badge-row">
+          <span class="badge" style="background:${stressColor(step.stress)}22;color:${stressColor(step.stress)};border:1px solid ${stressColor(step.stress)}44">
+            ⚡ ${step.stress} Stress
+          </span>
+          <span class="badge" style="background:rgba(255,255,255,0.06);color:#A0B8C8;border:1px solid rgba(255,255,255,0.1)">
+            ⏱ ${step.time}
+          </span>
+        </div>
+
+        ${isAI && step.aiFeatures ? `
+        <div class="ai-panel">
+          <h4>🤖 Gen AI Features Active</h4>
+          <ul>${step.aiFeatures.map(f => `<li>${f}</li>`).join('')}</ul>
+        </div>` : ''}
+
+        <!-- Tasks -->
+        <div class="task-box" style="background:rgba(255,255,255,0.03)">
+          <h4 style="color:${isAI ? '#00A3AD' : '#FF8070'}">${isAI ? '✅ What AI Enables' : '❌ What Must Be Done Manually'}</h4>
+          ${step.tasks.map(t => `
+            <div class="task-item">
+              <span class="task-icon">${t.icon}</span>
+              <span style="color:${t.bad ? '#FFB0A0' : '#A8E8C8'}">${t.text}</span>
+            </div>`).join('')}
+        </div>
+
+        <!-- Patient status -->
+        ${renderPatientCard(step.patientMood, step.patientStatus, isAI)}
+      </div>
+    </div>`;
+}
+
+function renderPatientCard(patientMood, patientStatus, isAI) {
+  const faces = ['','😄','🙂','😐','😟','😰','😢'];
+  const face = faces[patientMood];
+  const col = patientMoodColor(patientMood);
+  return `
+    <div class="patient-status" style="background:rgba(255,255,255,0.03)">
+      <span class="patient-face">${face}</span>
+      <div class="patient-info">
+        <h4 style="color:${col}">James — Patient Status</h4>
+        <p style="color:#A0B8C8">${patientStatus}</p>
+      </div>
+    </div>`;
+}
+
+function renderBothComplete() {
+  return `
+    <div class="both-complete">
+      <span class="trophy">🏆</span>
+      <h2>You've Seen Both Worlds</h2>
+      <p class="tagline">The same patient. The same team. The same diagnosis.<br>The difference is the tools they had.</p>
+
+      <div style="background:#0A1628;border-radius:14px;padding:1.2rem;margin-bottom:1.5rem;border:1px solid rgba(0,163,173,0.3)">
+        <div style="display:flex;justify-content:space-between;margin-bottom:0.75rem">
+          <span style="color:#FF8070;font-weight:900;font-size:0.85rem">WITHOUT AI</span>
+          <span style="color:#00A3AD;font-weight:900;font-size:0.85rem">WITH AI</span>
+        </div>
+        ${[
+          ['Total care team time','3.5 hours','53 minutes'],
+          ['Nurse admission time','65 min','12 min'],
+          ['Hospitalist chart review','40 min','8 min'],
+          ['Discharge documentation','55 min','10 min'],
+          ['TCM prioritization time','50 min','15 min'],
+          ['SDOH flags identified','❌ Missed','✅ Day 1'],
+          ['PCP hand-off quality','15-page fax','Structured 1-pager'],
+          ['Patient outcome','😢 Readmitted','😊 Stayed home'],
+        ].map(([label, bad, good]) => `
+          <div class="diff-row">
+            <span class="diff-label" style="font-size:0.78rem">${label}</span>
+            <div style="display:flex;gap:0.75rem;text-align:right">
+              <span class="diff-val" style="color:#FF8070;font-size:0.78rem">${bad}</span>
+              <span style="color:#4A5560;font-size:0.78rem">→</span>
+              <span class="diff-val" style="color:#00A3AD;font-size:0.78rem">${good}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <div style="background:rgba(232,119,34,0.1);border:1px solid rgba(232,119,34,0.3);border-radius:12px;padding:1rem;margin-bottom:1.5rem;font-size:0.85rem;color:#D6EEF2;line-height:1.65;text-align:left">
+        🏆 <strong style="color:#E87722">The organizations that deploy these tools in Phase 1</strong> and invest in Agent Factory in FY27 will be presenting at HIMSS and Epic UGM 2028 — not watching from the audience.
+      </div>
+
+      <button class="play-other-btn" style="background:var(--teal);color:white" onclick="startRound('with-ai')">
+        🔄 Play Round 2 Again
+      </button>
+      <button class="play-other-btn" style="background:rgba(192,57,43,0.7);color:white" onclick="startRound('no-ai')">
+        🔄 Play Round 1 Again
+      </button>
+      <button class="restart-btn" onclick="backToMenu()">← Back to Menu</button>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════
+function nextStep() {
+  if (currentStep < steps().length - 1) {
+    currentStep++;
+    render();
+    document.getElementById('sim-content').scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+}
+function prevStep() {
+  if (currentStep > 0) {
+    currentStep--;
+    render();
+    window.scrollTo(0, 0);
+  }
+}
+function jumpTo(i) {
+  currentStep = i;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function startRound(mode) {
+  currentMode = mode;
+  currentStep = 0;
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('simulator').style.display = 'block';
+  render();
+  window.scrollTo(0, 0);
+}
+
+function backToMenu() {
+  document.getElementById('title-screen').style.display = 'flex';
+  document.getElementById('simulator').style.display = 'none';
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
